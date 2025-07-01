@@ -34,7 +34,7 @@ func main() {
 	defer objects.Close()
 
 	// Attach the eBPF program to the execve syscall tracepoint
-	tp, err := link.Tracepoint("syscalls", "sys_enter_execve", objects.MonitorExec, nil)
+	tp, err := link.Tracepoint("syscalls", "sys_enter_execve", objects.MonitorExecEnter, nil)
 	if err != nil {
 		log.Fatalf("Failed to attach tracepoint: %v", err)
 	}
