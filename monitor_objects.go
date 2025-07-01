@@ -17,12 +17,12 @@ import (
 
 // Struct matching the eBPF event
 type Event struct {
-	PID       uint32
-	PPID      uint32
-	UID       uint32
-	RET_VALUE uint32
-	IS_EXIT   bool
-	Comm      [128]byte
+	PID    uint32
+	PPID   uint32
+	UID    uint32
+	Retval int32 // It should be int32 since syscall returns can be negative
+	IsExit bool
+	Comm   [128]byte
 }
 
 func main() {
@@ -33,12 +33,18 @@ func main() {
 	}
 	defer objects.Close()
 
-	// Attach the eBPF program to the execve syscall tracepoint
-	tp, err := link.Tracepoint("syscalls", "sys_enter_execve", objects.MonitorExecEnter, nil)
+	// Attach the eBPF program to both enter and exit tracepoints
+	tpEnter, err := link.Tracepoint("syscalls", "sys_enter_execve", objects.MonitorExecEnter, nil)
 	if err != nil {
-		log.Fatalf("Failed to attach tracepoint: %v", err)
+		log.Fatalf("Failed to attach enter tracepoint: %v", err)
 	}
-	defer tp.Close()
+	defer tpEnter.Close()
+
+	tpExit, err := link.Tracepoint("syscalls", "sys_exit_execve", objects.MonitorExecExit, nil)
+	if err != nil {
+		log.Fatalf("Failed to attach exit tracepoint: %v", err)
+	}
+	defer tpExit.Close()
 
 	// Open the perf buffer to read events
 	rd, err := perf.NewReader(objects.Events, os.Getpagesize())
@@ -68,7 +74,14 @@ func main() {
 				continue
 			}
 
-			fmt.Printf("Process Executed: PID=%d, PPID=%d, UID=%d, RET=%d, EX=%v Command=%s\n", e.PID, e.PPID, e.UID, e.RET_VALUE, e.IS_EXIT, string(e.Comm[:]))
+			// Format the output based on whether it's an exit event
+			if e.IsExit {
+				fmt.Printf("EXIT: PID=%d, PPID=%d, UID=%d, Retval=%d, Command=%s\n",
+					e.PID, e.PPID, e.UID, e.Retval, string(bytes.TrimRight(e.Comm[:], "\x00")))
+			} else {
+				fmt.Printf("ENTER: PID=%d, PPID=%d, UID=%d, Command=%s\n",
+					e.PID, e.PPID, e.UID, string(bytes.TrimRight(e.Comm[:], "\x00")))
+			}
 		}
 	}()
 
