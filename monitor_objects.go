@@ -17,27 +17,31 @@ import (
 
 // Struct matching the eBPF event
 type Event struct {
-	Pid  uint32
-	Comm [16]byte
+	PID       uint32
+	PPID      uint32
+	UID       uint32
+	RET_VALUE uint32
+	IS_EXIT   bool
+	Comm      [128]byte
 }
 
 func main() {
 	// Load the compiled eBPF program
-	objs := MonitoringObjects{}
-	if err := LoadMonitoringObjects(&objs, nil); err != nil {
+	objects := MonitoringObjects{}
+	if err := LoadMonitoringObjects(&objects, nil); err != nil {
 		log.Fatalf("Failed to load eBPF objects: %v", err)
 	}
-	defer objs.Close()
+	defer objects.Close()
 
 	// Attach the eBPF program to the execve syscall tracepoint
-	tp, err := link.Tracepoint("syscalls", "sys_enter_execve", objs.MonitorExec, nil)
+	tp, err := link.Tracepoint("syscalls", "sys_enter_execve", objects.MonitorExec, nil)
 	if err != nil {
 		log.Fatalf("Failed to attach tracepoint: %v", err)
 	}
 	defer tp.Close()
 
 	// Open the perf buffer to read events
-	rd, err := perf.NewReader(objs.Events, os.Getpagesize())
+	rd, err := perf.NewReader(objects.Events, os.Getpagesize())
 	if err != nil {
 		log.Fatalf("Failed to open perf buffer: %v", err)
 	}
@@ -64,7 +68,7 @@ func main() {
 				continue
 			}
 
-			fmt.Printf("Process Executed: PID=%d, Command=%s\n", e.Pid, string(e.Comm[:]))
+			fmt.Printf("Process Executed: PID=%d, PPID=%d, UID=%d, RET=%d, EX=%v Command=%s\n", e.PID, e.PPID, e.UID, e.RET_VALUE, e.IS_EXIT, string(e.Comm[:]))
 		}
 	}()
 
