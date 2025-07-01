@@ -41,4 +41,4 @@ Don't be shy and reach out to us if you want to contribute 😉
 
 ## Issues 🐛
 
-Each project may have many problems. Contributing to the better development of this project by [reporting them](https://github.com/hatamiarash7/process-monitor/issues). 👍
+Each project may have many problems. Contributing to the better development of this project by [reporting them](https://github.com/hatamiarash7/ebpf-process-monitor/issues). 👍
