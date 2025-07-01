@@ -46,6 +46,7 @@ int monitor_exec_enter(struct trace_event_raw_sys_enter *ctx)
     evt.is_exit = false;
     evt.retval = 0; // retval not available at enter
 
+    // The `bpf_get_current_comm` helper will not show the full cmd path
     char *cmd_ptr = (char *)BPF_CORE_READ(ctx, args[0]);
     bpf_probe_read_str(&evt.comm, sizeof(evt.comm), cmd_ptr);
 
