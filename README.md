@@ -14,7 +14,7 @@ It's a simple process monitoring tool using eBPF. The initial idea was taken fro
 Install required packages
 
 ```bash
-go get github.com/cilium/ebpf/cmd/bpf2go 
+go install github.com/cilium/ebpf/cmd/bpf2go@latest
 ```
 
 Build the project
