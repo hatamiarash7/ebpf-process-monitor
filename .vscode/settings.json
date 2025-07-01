@@ -1,3 +1,11 @@
 {
-  "cSpell.words": ["ebpf", "execve", "PPID", "syscalls", "tracepoint"]
+  "cSpell.words": [
+    "ebpf",
+    "execve",
+    "PPID",
+    "Retval",
+    "syscalls",
+    "tracepoint",
+    "tracepoints"
+  ]
 }
