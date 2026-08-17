@@ -1,7 +1,7 @@
 module github.com/hatamiarash7/process-monitor
 
-go 1.24.4
+go 1.25.0
 
-require github.com/cilium/ebpf v0.19.0
+require github.com/cilium/ebpf v0.22.0
 
-require golang.org/x/sys v0.33.0 // indirect
+require golang.org/x/sys v0.43.0 // indirect
