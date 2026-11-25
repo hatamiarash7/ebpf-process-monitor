@@ -1,13 +1,25 @@
 {
-  "cSpell.words": [
-    "bpftool",
-    "ebpf",
-    "execve",
-    "gofmt",
-    "PPID",
-    "Retval",
-    "syscalls",
-    "tracepoint",
-    "tracepoints"
-  ]
+	"cSpell.words": [
+		"bpftool",
+		"dumpmachine",
+		"ebpf",
+		"ENOENT",
+		"execve",
+		"execveat",
+		"gofmt",
+		"govulncheck",
+		"idirafter",
+		"libc",
+		"multiarch",
+		"PERFMON",
+		"PPID",
+		"pread",
+		"Retval",
+		"seccomp",
+		"syscalls",
+		"tracefs",
+		"tracepoint",
+		"tracepoints",
+		"Werror"
+	]
 }
