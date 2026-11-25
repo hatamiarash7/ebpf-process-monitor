@@ -24,6 +24,10 @@ generate: ## Compile the CO-RE probe and generate Go bindings
 build: generate ## Build the monitor binary
 	$(GO) build -trimpath -o monitor .
 
+.PHONY: build-arm64
+build-arm64: generate ## Cross-compile the monitor for Linux arm64
+	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(GO) build -trimpath -o monitor-arm64 .
+
 .PHONY: run
 run: build ## Build and run the monitor with root privileges
 	sudo ./monitor
@@ -53,4 +57,4 @@ check: format-check vet test ## Check formatting, vet the code, and run tests
 
 .PHONY: clean
 clean: ## Remove generated build and eBPF output
-	rm -f monitor monitoring_bpf.go monitoring_bpf.o ebpf/vmlinux.h
+	rm -f monitor monitor-arm64 monitoring_bpf.go monitoring_bpf.o ebpf/vmlinux.h

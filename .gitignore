@@ -1,3 +1,4 @@
 monitoring_bpf.*
 monitor
+monitor-arm64
 ebpf/vmlinux.h
