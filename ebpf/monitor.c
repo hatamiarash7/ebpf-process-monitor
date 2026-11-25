@@ -1,6 +1,8 @@
+// libbpf's helper declarations require the kernel types from <linux/bpf.h>.
+#include <linux/bpf.h>
+
 #include <bpf/bpf_core_read.h>
 #include <bpf/bpf_helpers.h>
-#include <linux/bpf.h>
 #include <stdbool.h>
 
 // CO-RE relocates these fields by name against the running kernel's BTF.
