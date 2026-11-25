@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"log"
@@ -17,15 +18,20 @@ import (
 )
 
 func main() {
+	format := flag.String("format", "text", "output format: text or jsonl")
+	flag.Parse()
+	if *format != "text" && *format != "jsonl" {
+		log.Fatalf("unsupported output format %q", *format)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err := run(ctx, os.Stdout, os.Stderr)
+	err := run(ctx, os.Stdout, os.Stderr, *format)
 	stop()
 	if err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run(ctx context.Context, out, diag io.Writer) error {
+func run(ctx context.Context, out, diag io.Writer, format string) error {
 	var objects MonitoringObjects
 	if err := LoadMonitoringObjects(&objects, nil); err != nil {
 		return fmt.Errorf("load eBPF objects: %w", err)
@@ -61,7 +67,7 @@ func run(ctx context.Context, out, diag io.Writer) error {
 			}
 			return fmt.Errorf("read perf buffer: %w", err)
 		}
-		if err := writeRecord(out, diag, &rec); err != nil {
+		if err := writeRecord(out, diag, &rec, format); err != nil {
 			return err
 		}
 	}
