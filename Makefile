@@ -1,7 +1,8 @@
 GO ?= go
 GOFMT ?= gofmt
-BPFTOOL ?= bpftool
-BTF ?= /sys/kernel/btf/vmlinux
+# Clang's BPF target doesn't search the host multiarch UAPI include dir.
+export BPF2GO_CFLAGS ?= -idirafter /usr/include/$(shell $(CC) -dumpmachine)
+GO_SOURCES = $(filter-out monitoring_bpf.go,$(wildcard *.go))
 
 .DEFAULT_GOAL := help
 
@@ -16,15 +17,12 @@ help: ## Show this help
 ##@ Development
 
 .PHONY: generate
-generate: ## Regenerate the kernel header and eBPF bindings
-	rm -f monitoring_bpf.go monitoring_bpf.o
-	$(BPFTOOL) btf dump file "$(BTF)" format c > ebpf/vmlinux.h
+generate: ## Compile the CO-RE probe and generate Go bindings
 	$(GO) generate
 
 .PHONY: build
 build: generate ## Build the monitor binary
-	rm -f monitor
-	$(GO) build -o monitor ./monitor_objects.go ./monitoring_bpf.go
+	$(GO) build -trimpath -o monitor .
 
 .PHONY: run
 run: build ## Build and run the monitor with root privileges
@@ -34,11 +32,11 @@ run: build ## Build and run the monitor with root privileges
 
 .PHONY: format
 format: ## Format the hand-written Go source
-	$(GOFMT) -w monitor_objects.go
+	$(GOFMT) -w $(GO_SOURCES)
 
 .PHONY: format-check
 format-check: ## Check formatting of the hand-written Go source
-	files="$$($(GOFMT) -l monitor_objects.go)" && test -z "$$files"
+	@files="$$($(GOFMT) -l $(GO_SOURCES))" && { test -z "$$files" || { echo "Run make format: $$files"; exit 1; }; }
 
 .PHONY: vet
 vet: generate ## Run Go static analysis

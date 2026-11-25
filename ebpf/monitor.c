@@ -1,6 +1,20 @@
-#include "vmlinux.h"
+#include <linux/bpf.h>
+#include <stdbool.h>
 #include <bpf/bpf_helpers.h>
 #include <bpf/bpf_core_read.h>
+
+// CO-RE relocates these fields by name against the running kernel's BTF.
+// Both supported targets use 64-bit longs and syscall argument slots.
+struct task_struct {
+    struct task_struct *real_parent;
+    int tgid;
+};
+struct trace_event_raw_sys_enter {
+    unsigned long args[6];
+} __attribute__((preserve_access_index));
+struct trace_event_raw_sys_exit {
+    long ret;
+} __attribute__((preserve_access_index));
 
 #define TASK_COMM_LEN 128
 
@@ -17,17 +31,17 @@ struct event
 struct
 {
     __uint(type, BPF_MAP_TYPE_PERF_EVENT_ARRAY);
-    __uint(key_size, sizeof(u32));
-    __uint(value_size, sizeof(u32));
+    __uint(key_size, sizeof(__u32));
+    __uint(value_size, sizeof(__u32));
 } events SEC(".maps");
 
 static void fill_common_fields(struct event *evt)
 {
-    u64 id;
-    pid_t tgid;
+    __u64 id;
+    int tgid;
     struct task_struct *task;
 
-    evt->uid = (u32)bpf_get_current_uid_gid();
+    evt->uid = (__u32)bpf_get_current_uid_gid();
 
     id = bpf_get_current_pid_tgid();
     tgid = id >> 32;
