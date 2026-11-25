@@ -3,6 +3,7 @@
     "bpftool",
     "ebpf",
     "execve",
+    "gofmt",
     "PPID",
     "Retval",
     "syscalls",
