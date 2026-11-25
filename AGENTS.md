@@ -2,12 +2,13 @@
 
 ## Build and verify
 
-- Run `make build` from the repository root. Plain `make` runs `clean` and deletes the binary and generated bindings.
-- Build on Linux with readable kernel BTF at `/sys/kernel/btf/vmlinux`, `bpftool`, a BPF-capable Clang, `llvm-strip`, and libbpf headers. `make build` generates `ebpf/vmlinux.h` before `go generate`; the directive in `monitor_objects.go` runs the module’s pinned `bpf2go` via `go run`, so no separate install is needed.
-- `monitor_objects.go` is the hand-written entrypoint. `monitoring_bpf.go` and its embedded `monitoring_bpf.o` are generated and gitignored. If you split the Go code into more files, update the Makefile: its build command names the two Go files explicitly.
-- After generation, `go test ./...` checks compilation; there are no test files. For a live check, run `sudo ./monitor` and invoke `/bin/true` in another terminal to trigger both tracepoints.
+- Run `make build` from the repository root. Plain `make` prints the available targets; `make clean` deletes the binary and generated bindings.
+- Build on Linux with Go 1.27.4, Make, a C compiler, BPF-capable Clang, `llvm-strip`, and Linux/libbpf headers. The probe is CO-RE: generation uses the module-pinned `bpf2go` and needs neither `bpftool` nor the build host's kernel BTF.
+- `monitor_objects.go` is the entrypoint and `event.go` owns decoding/output. `monitoring_bpf.go` and its embedded `monitoring_bpf.o` are generated and gitignored. The Makefile builds the package so new Go files are included automatically.
+- After generation, `go test ./...` checks deterministic decoding and output tests. For a live check, run `sudo python3 scripts/smoke.py ./monitor`.
 
 ## Event format
 
-- Change C `struct event` in `ebpf/monitor.c` and Go `Event` in `monitor_objects.go` together. Go decodes perf samples with little-endian `binary.Read` in field order; match field widths and any internal C padding explicitly. Keep `Retval` signed for failed syscalls.
+- Change C `struct event` in `ebpf/monitor.c` and the decoder in `event.go` together. The decoder expects the 17-byte field prefix followed by a 128-byte command buffer and validates the sample length. Keep `Retval` signed for failed syscalls.
 - `ENTER` reports the filename passed to `execve`. `EXIT` means the syscall returned, not that the process terminated; its `Command` is the current task name, so it need not match the entry filename.
+- JSONL loss records are part of the observable output contract. Preserve `enter`, `exit`, and `loss` record types when changing event handling.
