@@ -16,7 +16,7 @@ struct trace_event_raw_sys_exit {
     long ret;
 } __attribute__((preserve_access_index));
 
-#define TASK_COMM_LEN 128
+#define COMMAND_LEN 128
 
 struct event
 {
@@ -25,8 +25,11 @@ struct event
     int uid;
     int retval;
     bool is_exit;
-    char comm[TASK_COMM_LEN];
+    char comm[COMMAND_LEN];
 };
+
+_Static_assert(__builtin_offsetof(struct event, comm) == 17 && sizeof(struct event) == 148,
+               "update the Go decoder when changing the event layout");
 
 struct
 {
@@ -62,7 +65,7 @@ int monitor_exec_enter(struct trace_event_raw_sys_enter *ctx)
 
     // The `bpf_get_current_comm` helper will not show the full cmd path
     char *cmd_ptr = (char *)BPF_CORE_READ(ctx, args[0]);
-    bpf_probe_read_str(&evt.comm, sizeof(evt.comm), cmd_ptr);
+    bpf_probe_read_user_str(evt.comm, sizeof(evt.comm), cmd_ptr);
 
     bpf_perf_event_output(ctx, &events, BPF_F_CURRENT_CPU, &evt, sizeof(evt));
     return 0;

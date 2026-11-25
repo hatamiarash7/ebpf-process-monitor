@@ -1,11 +1,12 @@
 package main
 
-//go:generate go run github.com/cilium/ebpf/cmd/bpf2go -target bpf -go-package=main Monitoring ebpf/monitor.c -- -I. -O2 -Wall -g
+//go:generate go run github.com/cilium/ebpf/cmd/bpf2go -target bpf -go-package=main Monitoring ebpf/monitor.c -- -O2 -Wall -Werror -g
 
 import (
-	"bytes"
-	"encoding/binary"
+	"context"
+	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/signal"
@@ -15,76 +16,54 @@ import (
 	"github.com/cilium/ebpf/perf"
 )
 
-// Struct matching the eBPF event
-type Event struct {
-	PID    uint32
-	PPID   uint32
-	UID    uint32
-	Retval int32 // It should be int32 since syscall returns can be negative
-	IsExit bool
-	Comm   [128]byte
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	err := run(ctx, os.Stdout, os.Stderr)
+	stop()
+	if err != nil {
+		log.Fatal(err)
+	}
 }
 
-func main() {
-	// Load the compiled eBPF program
-	objects := MonitoringObjects{}
+func run(ctx context.Context, out, diag io.Writer) error {
+	var objects MonitoringObjects
 	if err := LoadMonitoringObjects(&objects, nil); err != nil {
-		log.Fatalf("Failed to load eBPF objects: %v", err)
+		return fmt.Errorf("load eBPF objects: %w", err)
 	}
 	defer objects.Close()
 
-	// Attach the eBPF program to both enter and exit tracepoints
-	tpEnter, err := link.Tracepoint("syscalls", "sys_enter_execve", objects.MonitorExecEnter, nil)
+	// Populate the per-CPU event map before either probe can emit a sample.
+	rd, err := perf.NewReader(objects.Events, 8*os.Getpagesize())
 	if err != nil {
-		log.Fatalf("Failed to attach enter tracepoint: %v", err)
-	}
-	defer tpEnter.Close()
-
-	tpExit, err := link.Tracepoint("syscalls", "sys_exit_execve", objects.MonitorExecExit, nil)
-	if err != nil {
-		log.Fatalf("Failed to attach exit tracepoint: %v", err)
-	}
-	defer tpExit.Close()
-
-	// Open the perf buffer to read events
-	rd, err := perf.NewReader(objects.Events, os.Getpagesize())
-	if err != nil {
-		log.Fatalf("Failed to open perf buffer: %v", err)
+		return fmt.Errorf("open perf buffer: %w", err)
 	}
 	defer rd.Close()
+	enter, err := link.Tracepoint("syscalls", "sys_enter_execve", objects.MonitorExecEnter, nil)
+	if err != nil {
+		return fmt.Errorf("attach sys_enter_execve: %w", err)
+	}
+	defer enter.Close()
+	exit, err := link.Tracepoint("syscalls", "sys_exit_execve", objects.MonitorExecExit, nil)
+	if err != nil {
+		return fmt.Errorf("attach sys_exit_execve: %w", err)
+	}
+	defer exit.Close()
 
-	fmt.Println("eBPF program running... Press Ctrl+C to exit.")
-
-	// Handle OS signals for graceful shutdown
-	sigChan := make(chan os.Signal, 1)
-	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
-
-	go func() {
-		var e Event
-		for {
-			record, err := rd.Read()
-			if err != nil {
-				log.Printf("Failed to read from perf buffer: %v", err)
-				continue
+	// Wake a blocked ReadInto on cancellation. Close is safe to call twice.
+	done := context.AfterFunc(ctx, func() { rd.Close() })
+	defer done()
+	fmt.Fprintln(diag, "eBPF program running... Press Ctrl+C to exit.")
+	var rec perf.Record
+	for ctx.Err() == nil {
+		if err := rd.ReadInto(&rec); err != nil {
+			if ctx.Err() != nil && errors.Is(err, os.ErrClosed) {
+				break
 			}
-
-			// Parse binary data
-			if err := binary.Read(bytes.NewBuffer(record.RawSample), binary.LittleEndian, &e); err != nil {
-				log.Printf("Failed to decode event: %v", err)
-				continue
-			}
-
-			// Format the output based on whether it's an exit event
-			if e.IsExit {
-				fmt.Printf("EXIT: PID=%d, PPID=%d, UID=%d, Retval=%d, Command=%s\n",
-					e.PID, e.PPID, e.UID, e.Retval, string(bytes.TrimRight(e.Comm[:], "\x00")))
-			} else {
-				fmt.Printf("ENTER: PID=%d, PPID=%d, UID=%d, Command=%s\n",
-					e.PID, e.PPID, e.UID, string(bytes.TrimRight(e.Comm[:], "\x00")))
-			}
+			return fmt.Errorf("read perf buffer: %w", err)
 		}
-	}()
-
-	<-sigChan
-	fmt.Println("Exiting...")
+		if err := writeRecord(out, diag, &rec); err != nil {
+			return err
+		}
+	}
+	return nil
 }
