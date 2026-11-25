@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      live_smoke:
+        description: Attach probes to the runner kernel
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: Build and test (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.4'
+          cache: true
+      - run: sudo apt-get update && sudo apt-get install -y clang llvm libbpf-dev
+      - run: make check build
+      - run: go test -race ./...
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+        if: runner.arch == 'X64'
+      - run: docker build -t process-monitor:ci .
+      - run: docker run --rm process-monitor:ci --help
+      - name: Live execve smoke test
+        if: github.event_name == 'workflow_dispatch' && inputs.live_smoke
+        run: sudo python3 scripts/smoke.py ./monitor
