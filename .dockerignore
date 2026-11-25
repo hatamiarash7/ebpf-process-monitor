@@ -1,10 +1,7 @@
-.git
-.github
-.vscode
-monitor
-monitor-arm64
-monitoring_bpf.go
-monitoring_bpf.o
-ebpf/vmlinux.h
-*.md
-scripts
+**
+!go.mod
+!go.sum
+!Makefile
+!event.go
+!monitor_objects.go
+!ebpf/monitor.c
