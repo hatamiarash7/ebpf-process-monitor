@@ -1,0 +1,18 @@
+services:
+  monitor:
+    build:
+      context: .
+    image: process-monitor:local
+    # Some restricted hosts also require SYS_ADMIN; see the README.
+    user: '0:0'
+    cap_drop: [ALL]
+    cap_add:
+      - BPF
+      - PERFMON
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    network_mode: none
+    volumes:
+      - /sys/kernel/tracing:/sys/kernel/tracing:ro
+    command: ["--format", "jsonl"]
